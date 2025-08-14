@@ -1,18 +1,23 @@
 import {
     AbsoluteSourceSpan,
     ASTWithSource,
+    LiteralMap,
     ParsedTemplate,
     parseTemplate,
-    PropertyRead,
-    TmplAstBoundAttribute,
-    TmplAstElement,
+    TmplAstTemplate,
 } from '@angular/compiler';
 
-highlightInputValue('<a [b]="c"></a>');
-highlightInputValue('<a [b]=" c"></a>');
-highlightInputValue('<a [b]="  c"></a>');
-highlightInputValue('<a [b]="   c"></a>');
-highlightInputValue('<a [b]="    c"></a>');
+highlightInputValue(
+    '<ng-container *ngTemplateOutlet="selector; context: { name: \'test-\' + item.id, value: 42 }"/>'
+);
+
+highlightInputValue(
+    '<ng-container *ngTemplateOutlet=" selector; context: { name: \'test-\' + item.id, value: 42 }"/>'
+);
+
+highlightInputValue(
+    '<ng-container *ngTemplateOutlet="  selector; context: { name: \'test-\' + item.id, value: 42 }"/>'
+);
 
 function highlightInputValue(template: string): void {
     let result = parseTemplate(template, '');
@@ -21,7 +26,7 @@ function highlightInputValue(template: string): void {
     console.log(
         '_'.repeat(span.start) +
             '^'.repeat(span.end - span.start) +
-            '_'.repeat(template.length - span.end) +
+            '_'.repeat(Math.max(0, template.length - span.end)) +
             ' : ' +
             span.start +
             '-' +
@@ -33,12 +38,16 @@ function highlightInputValue(template: string): void {
 function getAttributeValueSpan(result: ParsedTemplate): AbsoluteSourceSpan {
     if (
         Array.isArray(result.nodes) &&
-        result.nodes[0] instanceof TmplAstElement &&
-        result.nodes[0].inputs[0] instanceof TmplAstBoundAttribute &&
-        result.nodes[0].inputs[0].value instanceof ASTWithSource &&
-        result.nodes[0].inputs[0].value.ast instanceof PropertyRead
+        result.nodes[0] instanceof TmplAstTemplate
     ) {
-        return result.nodes[0].inputs[0].value.ast.sourceSpan;
+        for (let attr of result.nodes[0].templateAttrs) {
+            if (
+                attr.value instanceof ASTWithSource &&
+                attr.value.ast instanceof LiteralMap
+            ) {
+                return attr.value.ast.sourceSpan;
+            }
+        }
     }
 
     throw new Error('Could not find attribute value.');
